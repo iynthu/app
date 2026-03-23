@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   Text,
   View,
@@ -16,11 +16,57 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 const EXPO_PUBLIC_BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL;
 
+const isWeb = Platform.OS === 'web';
+
 export default function Index() {
   const [personImage, setPersonImage] = useState<string | null>(null);
   const [garmentImage, setGarmentImage] = useState<string | null>(null);
   const [resultImage, setResultImage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  
+  // Refs for web file inputs
+  const personInputRef = useRef<HTMLInputElement>(null);
+  const garmentInputRef = useRef<HTMLInputElement>(null);
+
+  // Convert file to base64 (for web)
+  const fileToBase64 = (file: File): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = (error) => reject(error);
+    });
+  };
+
+  // Handle web file input
+  const handleWebFileInput = async (
+    event: any,
+    type: 'person' | 'garment'
+  ) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    // Check if it's an image
+    if (!file.type.startsWith('image/')) {
+      Alert.alert('Invalid File', 'Please select an image file.');
+      return;
+    }
+
+    try {
+      const base64 = await fileToBase64(file);
+      
+      if (type === 'person') {
+        setPersonImage(base64);
+        setResultImage(null);
+      } else {
+        setGarmentImage(base64);
+        setResultImage(null);
+      }
+    } catch (error) {
+      console.error('Error reading file:', error);
+      Alert.alert('Error', 'Failed to read the image file.');
+    }
+  };
 
   // Request permissions
   const requestPermissions = async () => {
@@ -40,8 +86,19 @@ export default function Index() {
     return true;
   };
 
-  // Show image source options
+  // Show image source options (mobile only)
   const showImageSourceOptions = (type: 'person' | 'garment') => {
+    if (isWeb) {
+      // On web, directly trigger file input
+      if (type === 'person') {
+        personInputRef.current?.click();
+      } else {
+        garmentInputRef.current?.click();
+      }
+      return;
+    }
+    
+    // Mobile: show camera/gallery options
     Alert.alert(
       'Select Image Source',
       'Choose where to get the image from:',
@@ -156,6 +213,26 @@ export default function Index() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+      {/* Hidden file inputs for web */}
+      {isWeb && (
+        <>
+          <input
+            ref={personInputRef as any}
+            type="file"
+            accept="image/*"
+            style={{ display: 'none' }}
+            onChange={(e) => handleWebFileInput(e, 'person')}
+          />
+          <input
+            ref={garmentInputRef as any}
+            type="file"
+            accept="image/*"
+            style={{ display: 'none' }}
+            onChange={(e) => handleWebFileInput(e, 'garment')}
+          />
+        </>
+      )}
+      
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
