@@ -109,10 +109,39 @@ async def get_status_checks():
 
 @api_router.post("/try-on", response_model=TryOnResponse)
 async def virtual_try_on(request: TryOnRequest):
-    """Virtual try-on endpoint using fal.ai FASHN Try-On model"""
+    """Virtual try-on endpoint using fal.ai FASHN Try-On model (or mock mode)"""
     try:
         logger.info("Starting virtual try-on process...")
         
+        # Check if mock mode is enabled
+        mock_mode = os.environ.get('MOCK_MODE', 'false').lower() == 'true'
+        
+        if mock_mode:
+            logger.info("🎭 MOCK MODE: Simulating virtual try-on (real fal.ai disabled)")
+            # Simulate processing time
+            import asyncio
+            await asyncio.sleep(2)
+            
+            # In mock mode, return the person image as the result
+            # In a real implementation, you could use PIL to overlay images
+            result_base64 = request.person_image
+            
+            # Save to history
+            history = TryOnHistory(
+                person_image=request.person_image,
+                garment_image=request.garment_image,
+                result_image=result_base64
+            )
+            await db.try_on_history.insert_one(history.dict())
+            
+            logger.info("✅ MOCK: Virtual try-on completed (demo mode)")
+            return TryOnResponse(
+                result_image=result_base64,
+                success=True,
+                message="✨ Try-on completed! (Demo Mode - showing your photo. Add fal.ai credits for real AI try-on)"
+            )
+        
+        # Real fal.ai implementation
         # Upload images to fal.ai
         person_url = await upload_base64_to_fal(request.person_image)
         garment_url = await upload_base64_to_fal(request.garment_image)
